@@ -1,0 +1,100 @@
+# 兆能 ZN-M2 定制 FanchmWrt 固件（GitHub Actions 云编译）
+
+给 **兆能 ZN-M2（IPQ6000 / qualcommax ipq60xx，512MB RAM，已拆 WiFi 天线）** 用的 **FanchmWrt 25.12.6** 云编译工程。
+Fork 或上传到自己的 GitHub 仓库后，在 Actions 里点一下就能编译并发布固件。
+
+- 上游：<https://github.com/fanchmwrt/fanchmwrt>，分支 `fanchmwrt-25.12.6`（内核 6.12.112，OpenWrt 25.12 基线）
+- 板级移植：zn_m2 设备定义、DTS、LED、网络、升级检测取自同硬件无 WiFi 移植（`osGex0o0II/FanchmWrt` 的 `codex/zn-m2-25.12.6`），并修正了网口标签物理顺序
+- 编译框架：本项目自带 `.github/workflows/build.yml`，固定上游提交、第三方包提交，结果可复现
+
+## 固件内容
+
+| 项目 | 说明 |
+| --- | --- |
+| 设备 | 仅 `zn_m2`（兆能 M2），qualcommax / ipq60xx |
+| 无线 | **无**：不编 ath11k 驱动、ath11k 固件、wpad，DTS 内 `&wifi` 与 `&q6v5_wcss` 均 disabled |
+| USB | **无**：关闭 USB3/dwc3 等默认 USB 包 |
+| FanchmWrt 特性 | `fwxd`、`kmod-fwx`、FWX 应用过滤/行为管理/主题 `luci-theme-fanchmwrt` 全套保留 |
+| HomeProxy | `luci-app-homeproxy` + `sing-box 1.15.0-beta.4`（VIKINGYFY/packages 版），Go 使用 feed 自带的 `golang1.27`（1.27.1）编译 |
+| Lucky | `luci-app-lucky` + `lucky 3.5.0`（gdy666/luci-app-lucky，arm64 预编译二进制） |
+| ZeroTier | `zerotier` + `luci-app-zerotier`（ImmortalWrt 25.12 分支的纯 JS LuCI 页面） |
+| 中文 | `CONFIG_LUCI_LANG_zh_Hans=y`，HomeProxy / Lucky / ZeroTier 中文包 |
+| 默认地址 | `http://192.168.1.1`（FanchmWrt 上游默认），默认无密码，首次登录后请设置 |
+
+## 三步编译
+
+### 第一步：放到自己的 GitHub 仓库
+
+**方式 A（推荐）**
+
+1. 打开 <https://github.com/new> 新建 **Public** 仓库，不要勾选 README / .gitignore / License。
+2. 把本目录**解压后的全部内容**（包含隐藏的 `.github` 文件夹）拖进新仓库页面的 “uploading an existing file”，或命令行推送：
+
+```bash
+cd zn-m2-fanchmwrt-ci
+git init && git add . && git commit -m "ZN-M2 FanchmWrt build"
+git branch -M main
+git remote add origin https://github.com/<你的用户名>/<仓库名>.git
+git push -u origin main
+```
+
+**方式 B**：直接把这个目录当成独立仓库用 GitHub Desktop 上传也可以（必须保留 `.github/workflows/build.yml`）。
+
+### 第二步：先跑 TEST 校验（几分钟）
+
+Actions → **Build ZN-M2 FanchmWrt** → **Run workflow** → 把 `TEST` 勾成 **true** → 运行。
+跑完后下载本次的 `config-*` 工件，核对这几行应为 `=y`：
+
+```
+CONFIG_TARGET_qualcommax_ipq60xx_DEVICE_zn_m2=y
+CONFIG_PACKAGE_fwxd=y
+CONFIG_PACKAGE_kmod-fwx=y
+CONFIG_PACKAGE_luci-app-homeproxy=y
+CONFIG_PACKAGE_sing-box=y
+CONFIG_PACKAGE_lucky=y
+CONFIG_PACKAGE_luci-app-lucky=y
+CONFIG_PACKAGE_zerotier=y
+CONFIG_PACKAGE_luci-app-zerotier=y
+```
+
+工作流里的 `check-config.sh` 会自动校验这些项，并把结果打在日志里；任何一项缺失会直接报错停下。
+
+### 第三步：正式编译
+
+再点一次 **Run workflow**，`TEST` 保持 **false**。
+首次全量编译约 2–3 小时（之后 `dl` 与 ccache 缓存会快）。完成后固件同时出现在：
+
+- 本次运行页面的 **Artifacts**：`zn-m2-fanchmwrt-25.12.6-<序号>`
+- 仓库的 **Releases**（自动创建的 tag）
+
+下载文件名里含 **`zn_m2`** 的固件：
+
+| 文件名包含 | 用途 |
+| --- | --- |
+| `zn_m2-...-squashfs-factory.ubi` | U-Boot 网页刷机（`http://192.168.1.1`，电脑设为 `192.168.1.2/24`） |
+| `zn_m2-...-squashfs-sysupgrade.bin` | 已在 OpenWrt/FanchmWrt 中，LuCI「系统 → 备份与升级」升级 |
+
+## 刷机前必读（512MB / 无 WiFi 机型）
+
+1. **CDT 必须匹配 512MB**：改机后若 CDT 仍是 256MB，内核只认 256MB，跑插件容易卡死。请先向改机方确认已刷 512M CDT（如 `cdt-AX18_AX18_512M.bin`）。
+2. **建议合并分区（扩容）版 U-Boot**：固件含 Lucky、sing-box 后体积明显变大，原版 U-Boot 的 rootfs 约 50MB 可能装不下。请使用与分区表匹配的扩容版（如 `uboot-cmiot-ax18-mod.bin`，rootfs ≈96MB），并确认 U-Boot / CDT / 分区表是同一套方案。
+3. **刷写过程中不要断电**。刷机有风险，请确认固件与机型、U-Boot 方案匹配后再动手。
+4. 刷完访问 `http://192.168.1.1`，默认 root 无密码，首次登录请立刻设置密码。
+
+## 常见问题
+
+- **为什么不用上游 FanchmWrt 的官方固件？** FanchmWrt 官方 25.12 尚未包含 zn_m2，本工程把 zn_m2 移植进去了；官方固件也不含 HomeProxy / Lucky。
+- **编译失败先看哪里？** 看 Actions 日志里 `Configure` 一步的 `check-config.sh` 输出；`make defconfig` 后如果某包名未被选中，说明依赖未满足或被重名覆盖。
+- **sing-box 为什么用 golang1.27？** sing-box 1.15 的 `go.mod` 要求 `go >= 1.26.11`，而 FanchmWrt 25.12.6 锁定的 packages feed 默认 golang 是 1.26.9，因此把 sing-box 的构建依赖改为 feed 同版本里的 `golang1.27`（1.27.1）。
+- **想改配置**：改 `configs/zn-m2-fanchmwrt.config`，或者直接在 Actions 运行后看 `openwrt/.config` 工件。改源码固定提交请改 `build.yml` 顶部 `env`。
+
+## 目录结构
+
+```
+.github/workflows/build.yml       云编译工作流（固定提交、TEST 开关、缓存、Release）
+configs/zn-m2-fanchmwrt.config   .config（设备、无 WiFi/无 USB、插件）
+files/zn-m2/                     板级移植：DTS、ipq60xx.mk、base-files（LED/网络/升级）
+scripts/prepare.sh               把板级文件拷入源码树
+scripts/add-packages.sh          拉取并放置 HomeProxy/sing-box、Lucky、luci-app-zerotier
+scripts/check-config.sh          校验 defconfig 结果
+```

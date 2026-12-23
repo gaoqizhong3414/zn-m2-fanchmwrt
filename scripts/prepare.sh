@@ -1,0 +1,20 @@
+#!/bin/bash
+# 把 zn_m2 板级移植文件放进 FanchmWrt 源码树
+set -euo pipefail
+
+TREE="${1:?usage: prepare.sh OPENWRT_TREE}"
+SCRIPT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+SRC="$SCRIPT_DIR/files/zn-m2"
+
+[ -d "$TREE/target/linux/qualcommax" ] || { echo "ERROR: $TREE 不是 FanchmWrt 源码根目录"; exit 1; }
+
+# DTS（新增）和板级镜像定义（整文件替换，源码分支已固定）
+cp -f "$SRC/ipq6000-zn-m2.dts" "$TREE/target/linux/qualcommax/files/arch/arm64/boot/dts/qcom/ipq6000-zn-m2.dts"
+cp -f "$SRC/ipq60xx.mk" "$TREE/target/linux/qualcommax/image/ipq60xx.mk"
+for f in etc/board.d/01_leds etc/board.d/02_network lib/upgrade/platform.sh; do
+	cp -f "$SRC/base-files/$f" "$TREE/target/linux/qualcommax/ipq60xx/base-files/$f"
+done
+
+grep -q 'define Device/zn_m2' "$TREE/target/linux/qualcommax/image/ipq60xx.mk"
+grep -q 'compatible = "zn,m2", "qcom,ipq6018"' "$TREE/target/linux/qualcommax/files/arch/arm64/boot/dts/qcom/ipq6000-zn-m2.dts"
+echo "zn_m2 board files installed"
