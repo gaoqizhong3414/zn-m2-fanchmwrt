@@ -80,6 +80,7 @@ jobs:
         with:
           name: config-${{ github.run_number }}
           path: openwrt/.config
+          include-hidden-files: true
           retention-days: 7
 
       - name: Stop here (TEST mode)
