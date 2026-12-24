@@ -168,7 +168,7 @@ jobs:
             源码：https://github.com/fanchmwrt/fanchmwrt（分支 fanchmwrt-25.12.6，固定提交 ${{ env.SOURCE_COMMIT }}）
             设备：qualcommax / ipq60xx / zn_m2，无 WiFi 驱动与固件
             插件：HomeProxy + sing-box、Lucky、ZeroTier（FanchmWrt FWX / 应用过滤等原生功能保留）
-            默认管理地址：http://192.168.1.1（默认无密码，首次登录后请立即设置）
+            默认管理地址：http://192.168.1.1（默认账号 root / 默认密码 password，首次登录后请立即修改）
 
             - 刷机请下载文件名带 `zn_m2` 的 `factory.ubi`（U-Boot 网页）或 `sysupgrade.bin`（LuCI 升级）
             - 512MB 内存须已刷匹配的 512M CDT；建议使用与分区表匹配的合并分区版 U-Boot

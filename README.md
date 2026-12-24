@@ -19,7 +19,7 @@ Fork 或上传到自己的 GitHub 仓库后，在 Actions 里点一下就能编�
 | Lucky | `luci-app-lucky` + `lucky 3.5.0`（gdy666/luci-app-lucky，arm64 预编译二进制） |
 | ZeroTier | `zerotier 1.16.2` + `luci-app-zerotier`（ImmortalWrt 25.12 分支的纯 JS LuCI 页面）；同时合入 ImmortalWrt 的 `zerotier-fw4` / hotplug / 防火墙 include 脚本，LuCI 的 Allow input/forward/Masq 开关真正生效；首次启动的 uci-defaults 还会把 `zt*` 默认加入 `lan` 防火墙区域，零配置即可从外部访问路由器与 `192.168.1.0/24` |
 | 中文 | `CONFIG_LUCI_LANG_zh_Hans=y`，HomeProxy / Lucky / ZeroTier 中文包 |
-| 默认地址 | `http://192.168.1.1`（FanchmWrt 上游默认），默认无密码，首次登录后请设置 |
+| 默认地址 | `http://192.168.1.1`（FanchmWrt 上游默认），默认账号 `root`，默认密码 `password`，首次登录后请立即修改 |
 
 ## 三步编译
 
@@ -79,7 +79,7 @@ CONFIG_PACKAGE_luci-app-zerotier=y
 1. **CDT 必须匹配 512MB**：改机后若 CDT 仍是 256MB，内核只认 256MB，跑插件容易卡死。请先向改机方确认已刷 512M CDT（如 `cdt-AX18_AX18_512M.bin`）。
 2. **建议合并分区（扩容）版 U-Boot**：固件含 Lucky、sing-box 后体积明显变大，原版 U-Boot 的 rootfs 约 50MB 可能装不下。请使用与分区表匹配的扩容版（如 `uboot-cmiot-ax18-mod.bin`，rootfs ≈96MB），并确认 U-Boot / CDT / 分区表是同一套方案。
 3. **刷写过程中不要断电**。刷机有风险，请确认固件与机型、U-Boot 方案匹配后再动手。
-4. 刷完访问 `http://192.168.1.1`，默认 root 无密码，首次登录请立刻设置密码。
+4. 刷完访问 `http://192.168.1.1`，默认账号 `root`、默认密码 `password`（FanchmWrt 上游默认），首次登录请立刻在「系统 → 管理权」修改密码。
 
 ## 常见问题
 
