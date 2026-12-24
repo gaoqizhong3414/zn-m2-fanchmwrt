@@ -19,6 +19,7 @@ Fork 或上传到自己的 GitHub 仓库后，在 Actions 里点一下就能编�
 | Lucky | `luci-app-lucky` + `lucky 3.5.0`（gdy666/luci-app-lucky，arm64 预编译二进制） |
 | ZeroTier | `zerotier 1.16.2` + `luci-app-zerotier`（ImmortalWrt 25.12 分支的纯 JS LuCI 页面）；同时合入 ImmortalWrt 的 `zerotier-fw4` / hotplug / 防火墙 include 脚本，LuCI 的 Allow input/forward/Masq 开关真正生效；首次启动的 uci-defaults 还会把 `zt*` 默认加入 `lan` 防火墙区域，零配置即可从外部访问路由器与 `192.168.1.0/24` |
 | 中文 | `CONFIG_LUCI_LANG_zh_Hans=y`，HomeProxy / Lucky / ZeroTier 中文包 |
+| ucode | 升级到 2026-07-09（FanchmWrt 25.12.7 / OpenWrt 25.12 官方版本），修复 HomeProxy 的 rpcd ucode 插件因旧版不支持 `export function` 而加载失败的问题 |
 | 默认地址 | `http://192.168.1.1`（FanchmWrt 上游默认），默认账号 `root`，默认密码 `password`，首次登录后请立即修改 |
 
 ## 三步编译
@@ -87,6 +88,7 @@ CONFIG_PACKAGE_luci-app-zerotier=y
 - **编译失败先看哪里？** 看 Actions 日志里 `Configure` 一步的 `check-config.sh` 输出；`make defconfig` 后如果某包名未被选中，说明依赖未满足或被重名覆盖。
 - **sing-box 为什么用 golang1.27？** sing-box 1.15 的 `go.mod` 要求 `go >= 1.26.11`，而 FanchmWrt 25.12.6 锁定的 packages feed 默认 golang 是 1.26.9，因此把 sing-box 的构建依赖改为 feed 同版本里的 `golang1.27`（1.27.1）。
 - **ZeroTier 显示运行但外面访问不到？** 2026-12-24 之前的构建缺少 ImmortalWrt 的 `zerotier-fw4` 联动脚本，LuCI 开关无效且 `zt*` 不在任何防火墙区域，已在本次构建修复：后续构建首次启动会自动把 `zt*` 加入 `lan` 区域，并启用 LuCI 的防火墙选项。旧固件可手动执行 `uci add_list firewall.@zone[0].device='zt*'; uci commit firewall; /etc/init.d/firewall restart` 临时放行。
+- **打开 HomeProxy 报 `RPC call to luci.homeproxy/domainlist_read failed ... Object not found`？** FanchmWrt 25.12.6 自带的 ucode（2026-01-16）不支持 `export function` 写法，rpcd 加载 `luci.homeproxy` 脚本失败，整个 `luci.homeproxy` ubus 对象不存在。工程已把 `package/utils/ucode` 换成 FanchmWrt 25.12.7 的 2026-07-09 版本（含该语法支持与配套补丁），刷 2026-12-24 之后构建的固件即可。
 - **想改配置**：改 `configs/zn-m2-fanchmwrt.config`，或者直接在 Actions 运行后看 `openwrt/.config` 工件。改源码固定提交请改 `build.yml` 顶部 `env`。
 
 ## 目录结构
@@ -95,6 +97,7 @@ CONFIG_PACKAGE_luci-app-zerotier=y
 .github/workflows/build.yml       云编译工作流（固定提交、TEST 开关、缓存、Release）
 configs/zn-m2-fanchmwrt.config   .config（设备、无 WiFi/无 USB、插件）
 files/zn-m2/                     板级移植：DTS、ipq60xx.mk、base-files（LED/网络/升级）
+files/ucode/                     ucode 包（2026-07-09，来自 FanchmWrt 25.12.7，替换 25.12.6 的旧版）
 scripts/prepare.sh               把板级文件拷入源码树
 scripts/add-packages.sh          拉取并放置 HomeProxy/sing-box、Lucky、luci-app-zerotier
 scripts/check-config.sh          校验 defconfig 结果

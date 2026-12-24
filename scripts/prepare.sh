@@ -18,6 +18,16 @@ done
 grep -q 'define Device/zn_m2' "$TREE/target/linux/qualcommax/image/ipq60xx.mk"
 grep -q 'compatible = "zn,m2", "qcom,ipq6018"' "$TREE/target/linux/qualcommax/files/arch/arm64/boot/dts/qcom/ipq6000-zn-m2.dts"
 
+# ucode：25.12.6 自带的 2026-01-16 不支持 export function，
+# 会让 HomeProxy 的 rpcd ucode 插件加载失败（RPC 报 Object not found）。
+# 换成 25.12.7 的 ucode 包（2026-07-09，OpenWrt 25.12 官方版本）。
+if [ -f "$SCRIPT_DIR/files/ucode/Makefile" ]; then
+	rm -rf "$TREE/package/utils/ucode"
+	mkdir -p "$TREE/package/utils"
+	cp -a "$SCRIPT_DIR/files/ucode" "$TREE/package/utils/ucode"
+	grep -q 'b885dd0fe1e974551fb1233ca5f3aa74d80b74d9' "$TREE/package/utils/ucode/Makefile"
+fi
+
 # 板级通用 rootfs 文件（如首次启动 uci-defaults）
 if [ -d "$SCRIPT_DIR/files/common" ]; then
 	mkdir -p "$TREE/files"
