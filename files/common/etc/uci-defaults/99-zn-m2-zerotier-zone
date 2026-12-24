@@ -1,0 +1,11 @@
+#!/bin/sh
+# 让 ZeroTier 虚拟网卡（zt*）默认归入 lan 防火墙区域：
+# 外部 ZeroTier 客户端可直接访问路由器管理页与 192.168.1.0/24 内网设备。
+LAN_ZONE="$(uci show firewall | sed -n "s/^firewall\.\([^.]*\)\.name='lan'$/\1/p" | head -n 1)"
+if [ -n "$LAN_ZONE" ]; then
+	if ! uci -q get "firewall.${LAN_ZONE}.device" | grep -qF 'zt*'; then
+		uci add_list "firewall.${LAN_ZONE}.device=zt*"
+		uci commit firewall
+	fi
+fi
+exit 0

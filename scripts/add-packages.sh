@@ -3,6 +3,7 @@
 #   - sing-box + luci-app-homeproxy  （VIKINGYFY/packages）
 #   - lucky + luci-app-lucky         （gdy666/luci-app-lucky）
 #   - luci-app-zerotier              （immortalwrt/luci openwrt-25.12）
+#   - zerotier 防火墙联动脚本        （immortalwrt/packages openwrt-25.12）
 set -euo pipefail
 
 TREE="${1:?usage: add-packages.sh OPENWRT_TREE}"
@@ -11,6 +12,7 @@ cd "$TREE"
 VIKING_PACKAGES_COMMIT="${VIKING_PACKAGES_COMMIT:-110b0ecfedf70dcc4100aef18fdc7417de7a89e2}"
 LUCKY_COMMIT="${LUCKY_COMMIT:-6a45642e369c70d8eb4ecb7aba092e2787d42dfb}"
 IMML_LUCI_COMMIT="${IMML_LUCI_COMMIT:-3724a7e1ad117328c10d40fc395a2424a5d1dabe}"
+IMML_PACKAGES_COMMIT="${IMML_PACKAGES_COMMIT:-d9d90fbce5d96da98e82d631cdc9601fca70882b}"
 WORK="${RUNNER_TEMP:-/tmp}/zn-m2-pkgs"
 rm -rf "$WORK"; mkdir -p "$WORK"
 
@@ -56,4 +58,21 @@ cp -a "$WORK/imm-luci/applications/luci-app-zerotier" package/luci-app-zerotier
 sed -i 's|include \.\./\.\./luci\.mk|include $(TOPDIR)/feeds/luci/luci.mk|' package/luci-app-zerotier/Makefile
 grep -q 'feeds/luci/luci.mk' package/luci-app-zerotier/Makefile
 
-echo "third-party packages ready: sing-box, luci-app-homeproxy, lucky, luci-app-lucky, luci-app-zerotier"
+# ---------- 4. ZeroTier 防火墙联动 ----------
+# LuCI 页面里的 Allow input / Allow forward / Masq 开关依赖 zerotier 包内的
+# zerotier-fw4 + hotplug + 81-zt-firewall + 改写过的 init/config；
+# OpenWrt 官方 feed 的 zerotier 包没有这些文件，这里用 ImmortalWrt 同版本（1.16.2）的覆盖。
+fetch_at "$WORK/imm-packages" "https://github.com/immortalwrt/packages.git" "$IMML_PACKAGES_COMMIT" "net/zerotier"
+ZT_FEED="feeds/packages/net/zerotier"
+[ -d "$ZT_FEED" ] || { echo "ERROR: $ZT_FEED 不存在"; exit 1; }
+cp -a "$WORK/imm-packages/net/zerotier/files/." "$ZT_FEED/files/"
+chmod +x "$ZT_FEED/files/etc/init.d/zerotier" \
+	"$ZT_FEED/files/usr/bin/zerotier-fw4" \
+	"$ZT_FEED/files/etc/hotplug.d/net/30-zerotier" \
+	"$ZT_FEED/files/etc/uci-defaults/80-zt-migration" \
+	"$ZT_FEED/files/etc/uci-defaults/81-zt-firewall"
+grep -q 'zerotier-fw4' "$ZT_FEED/files/etc/init.d/zerotier"
+grep -q 'fw_allow_input' "$ZT_FEED/files/etc/config/zerotier"
+test -x "$ZT_FEED/files/usr/bin/zerotier-fw4"
+
+echo "third-party packages ready: sing-box, luci-app-homeproxy, lucky, luci-app-lucky, luci-app-zerotier, zerotier-fw4"

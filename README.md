@@ -17,7 +17,7 @@ Fork 或上传到自己的 GitHub 仓库后，在 Actions 里点一下就能编�
 | FanchmWrt 特性 | `fwxd`、`kmod-fwx`、FWX 应用过滤/行为管理/主题 `luci-theme-fanchmwrt` 全套保留 |
 | HomeProxy | `luci-app-homeproxy` + `sing-box 1.15.0-beta.4`（VIKINGYFY/packages 版），Go 使用 feed 自带的 `golang1.27`（1.27.1）编译 |
 | Lucky | `luci-app-lucky` + `lucky 3.5.0`（gdy666/luci-app-lucky，arm64 预编译二进制） |
-| ZeroTier | `zerotier` + `luci-app-zerotier`（ImmortalWrt 25.12 分支的纯 JS LuCI 页面） |
+| ZeroTier | `zerotier 1.16.2` + `luci-app-zerotier`（ImmortalWrt 25.12 分支的纯 JS LuCI 页面）；同时合入 ImmortalWrt 的 `zerotier-fw4` / hotplug / 防火墙 include 脚本，LuCI 的 Allow input/forward/Masq 开关真正生效；首次启动的 uci-defaults 还会把 `zt*` 默认加入 `lan` 防火墙区域，零配置即可从外部访问路由器与 `192.168.1.0/24` |
 | 中文 | `CONFIG_LUCI_LANG_zh_Hans=y`，HomeProxy / Lucky / ZeroTier 中文包 |
 | 默认地址 | `http://192.168.1.1`（FanchmWrt 上游默认），默认无密码，首次登录后请设置 |
 
@@ -86,6 +86,7 @@ CONFIG_PACKAGE_luci-app-zerotier=y
 - **为什么不用上游 FanchmWrt 的官方固件？** FanchmWrt 官方 25.12 尚未包含 zn_m2，本工程把 zn_m2 移植进去了；官方固件也不含 HomeProxy / Lucky。
 - **编译失败先看哪里？** 看 Actions 日志里 `Configure` 一步的 `check-config.sh` 输出；`make defconfig` 后如果某包名未被选中，说明依赖未满足或被重名覆盖。
 - **sing-box 为什么用 golang1.27？** sing-box 1.15 的 `go.mod` 要求 `go >= 1.26.11`，而 FanchmWrt 25.12.6 锁定的 packages feed 默认 golang 是 1.26.9，因此把 sing-box 的构建依赖改为 feed 同版本里的 `golang1.27`（1.27.1）。
+- **ZeroTier 显示运行但外面访问不到？** 2026-12-24 之前的构建缺少 ImmortalWrt 的 `zerotier-fw4` 联动脚本，LuCI 开关无效且 `zt*` 不在任何防火墙区域，已在本次构建修复：后续构建首次启动会自动把 `zt*` 加入 `lan` 区域，并启用 LuCI 的防火墙选项。旧固件可手动执行 `uci add_list firewall.@zone[0].device='zt*'; uci commit firewall; /etc/init.d/firewall restart` 临时放行。
 - **想改配置**：改 `configs/zn-m2-fanchmwrt.config`，或者直接在 Actions 运行后看 `openwrt/.config` 工件。改源码固定提交请改 `build.yml` 顶部 `env`。
 
 ## 目录结构

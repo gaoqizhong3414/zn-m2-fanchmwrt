@@ -17,4 +17,12 @@ done
 
 grep -q 'define Device/zn_m2' "$TREE/target/linux/qualcommax/image/ipq60xx.mk"
 grep -q 'compatible = "zn,m2", "qcom,ipq6018"' "$TREE/target/linux/qualcommax/files/arch/arm64/boot/dts/qcom/ipq6000-zn-m2.dts"
+
+# 板级通用 rootfs 文件（如首次启动 uci-defaults）
+if [ -d "$SCRIPT_DIR/files/common" ]; then
+	mkdir -p "$TREE/files"
+	cp -a "$SCRIPT_DIR/files/common/." "$TREE/files/"
+	chmod +x "$TREE/files/etc/uci-defaults/"* 2>/dev/null || true
+	grep -q 'zt\*' "$TREE/files/etc/uci-defaults/99-zn-m2-zerotier-zone"
+fi
 echo "zn_m2 board files installed"
