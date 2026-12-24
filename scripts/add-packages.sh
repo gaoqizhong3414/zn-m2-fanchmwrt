@@ -9,7 +9,9 @@ set -euo pipefail
 TREE="${1:?usage: add-packages.sh OPENWRT_TREE}"
 cd "$TREE"
 
-VIKING_PACKAGES_COMMIT="${VIKING_PACKAGES_COMMIT:-110b0ecfedf70dcc4100aef18fdc7417de7a89e2}"
+# 固定到最后一个兼容 sing-box 1.14 的 HomeProxy 提交（20260914-r1）；
+# 之后的提交切到 sing-box 1.15 的 TUN 栈，不能搭配 1.14 稳定版。
+VIKING_PACKAGES_COMMIT="${VIKING_PACKAGES_COMMIT:-1acb46841a34fc34d9376339c7787b3fbc583a28}"
 LUCKY_COMMIT="${LUCKY_COMMIT:-6a45642e369c70d8eb4ecb7aba092e2787d42dfb}"
 IMML_LUCI_COMMIT="${IMML_LUCI_COMMIT:-3724a7e1ad117328c10d40fc395a2424a5d1dabe}"
 IMML_PACKAGES_COMMIT="${IMML_PACKAGES_COMMIT:-d9d90fbce5d96da98e82d631cdc9601fca70882b}"
@@ -40,7 +42,20 @@ rm -rf package/sing-box package/sing-box-tiny package/luci-app-homeproxy \
 	package/feeds/luci/luci-app-homeproxy
 cp -a "$WORK/viking-packages/sing-box" package/sing-box
 cp -a "$WORK/viking-packages/luci-app-homeproxy" package/luci-app-homeproxy
-# sing-box 1.15 的 go.mod 要求 go >= 1.26.11；feed 默认 golang 是 1.26.9，改用同 feed 自带的 golang1.27（1.27.1）
+# 该提交自带的 sing-box 是 1.15.0-alpha.3；覆盖为 1.14 稳定分支最后一版 1.14.9。
+# HomeProxy 20260914-r1 的 LUCI_EXTRA_DEPENDS 仍是 >=1.14.0，且生成的 TUN 配置使用
+# stack（1.14 语法），与 1.14.9 配套；不再依赖 1.15 beta 的 TUN/auto_redirect 改动。
+sed -i \
+	-e 's|^PKG_UPSTREAM_VERSION:=.*|PKG_UPSTREAM_VERSION:=1.14.9|' \
+	-e 's|^PKG_VERSION:=.*|PKG_VERSION:=1.14.9|' \
+	-e 's|^PKG_HASH:=.*|PKG_HASH:=0ab5b568826632ee4e38354b269bf30d6737ac20639c48da03d4bc8c191beef3|' \
+	package/sing-box/Makefile
+grep -q '^PKG_UPSTREAM_VERSION:=1\.14\.9$' package/sing-box/Makefile
+grep -q '^PKG_VERSION:=1\.14\.9$' package/sing-box/Makefile
+grep -q '^PKG_HASH:=0ab5b568826632ee4e38354b269bf30d6737ac20639c48da03d4bc8c191beef3$' package/sing-box/Makefile
+grep -q 'sing-box (>=1\.14\.0)' package/luci-app-homeproxy/Makefile
+# sing-box 1.14.9 的 go.mod 要求 go >= 1.26，feed 默认 golang 是 1.26.9，
+# 改用同 feed 自带的 golang1.27（1.27.1）。
 sed -i 's|golang/host|golang1.27/host|g' package/sing-box/Makefile
 grep -q 'golang1.27/host' package/sing-box/Makefile
 

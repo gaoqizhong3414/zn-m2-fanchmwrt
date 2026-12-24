@@ -15,7 +15,7 @@ Fork 或上传到自己的 GitHub 仓库后，在 Actions 里点一下就能编�
 | 无线 | **无**：不编 ath11k 驱动、ath11k 固件、wpad，DTS 内 `&wifi` 与 `&q6v5_wcss` 均 disabled |
 | USB | **无**：关闭 USB3/dwc3 等默认 USB 包 |
 | FanchmWrt 特性 | `fwxd`、`kmod-fwx`、FWX 应用过滤/行为管理/主题 `luci-theme-fanchmwrt` 全套保留 |
-| HomeProxy | `luci-app-homeproxy` + `sing-box 1.15.0-beta.4`（VIKINGYFY/packages 版），Go 使用 feed 自带的 `golang1.27`（1.27.1）编译 |
+| HomeProxy | `luci-app-homeproxy 20260914-r1` + `sing-box 1.14.9`（VIKINGYFY/packages 提交 `1acb468`，最后一个兼容 1.14 TUN 栈的 HomeProxy；不用 1.15 beta），Go 使用 feed 自带的 `golang1.27`（1.27.1）编译 |
 | Lucky | `luci-app-lucky` + `lucky 3.5.0`（gdy666/luci-app-lucky，arm64 预编译二进制） |
 | ZeroTier | `zerotier 1.16.2` + `luci-app-zerotier`（ImmortalWrt 25.12 分支的纯 JS LuCI 页面）；同时合入 ImmortalWrt 的 `zerotier-fw4` / hotplug / 防火墙 include 脚本，LuCI 的 Allow input/forward/Masq 开关真正生效；首次启动的 uci-defaults 还会把 `zt*` 默认加入 `lan` 防火墙区域，零配置即可从外部访问路由器与 `192.168.1.0/24` |
 | 中文 | `CONFIG_LUCI_LANG_zh_Hans=y`，HomeProxy / Lucky / ZeroTier 中文包 |
@@ -81,12 +81,14 @@ CONFIG_PACKAGE_luci-app-zerotier=y
 2. **建议合并分区（扩容）版 U-Boot**：固件含 Lucky、sing-box 后体积明显变大，原版 U-Boot 的 rootfs 约 50MB 可能装不下。请使用与分区表匹配的扩容版（如 `uboot-cmiot-ax18-mod.bin`，rootfs ≈96MB），并确认 U-Boot / CDT / 分区表是同一套方案。
 3. **刷写过程中不要断电**。刷机有风险，请确认固件与机型、U-Boot 方案匹配后再动手。
 4. 刷完访问 `http://192.168.1.1`，默认账号 `root`、默认密码 `password`（FanchmWrt 上游默认），首次登录请立刻在「系统 → 管理权」修改密码。
+5. **HomeProxy 配置需要重置**：本版 HomeProxy 从 `20261216` 回退到最后一个兼容 sing-box 1.14 的 `20260914-r1`，配置结构差异较大，旧配置（`/etc/config/homeproxy`）可能与旧版页面/生成脚本不兼容。sysupgrade 时若勾选了保留配置，刷完后如 HomeProxy 页面打不开或服务启动失败，SSH 执行 `rm -f /etc/config/homeproxy && rm -rf /etc/homeproxy && reboot`，然后在页面重新添加节点即可（Lucky / ZeroTier 配置不受影响）。
 
 ## 常见问题
 
 - **为什么不用上游 FanchmWrt 的官方固件？** FanchmWrt 官方 25.12 尚未包含 zn_m2，本工程把 zn_m2 移植进去了；官方固件也不含 HomeProxy / Lucky。
 - **编译失败先看哪里？** 看 Actions 日志里 `Configure` 一步的 `check-config.sh` 输出；`make defconfig` 后如果某包名未被选中，说明依赖未满足或被重名覆盖。
-- **sing-box 为什么用 golang1.27？** sing-box 1.15 的 `go.mod` 要求 `go >= 1.26.11`，而 FanchmWrt 25.12.6 锁定的 packages feed 默认 golang 是 1.26.9，因此把 sing-box 的构建依赖改为 feed 同版本里的 `golang1.27`（1.27.1）。
+- **sing-box 为什么用 golang1.27？** sing-box 1.14.9 的 `go.mod` 要求 `go >= 1.26`，而 FanchmWrt 25.12.6 锁定的 packages feed 默认 golang 是 1.26.9，因此把 sing-box 的构建依赖改为 feed 同版本里的 `golang1.27`（1.27.1）。
+- **为什么把 sing-box 从 1.15 beta 换成 1.14.9？** 之前使用的 `1.15.0-beta.4` 属于开发测试分支，其 TUN `auto_redirect` 在停用/异常退出时可能残留 nftables / ip rule 规则，表现为禁用 HomeProxy 后偶发断网、重启才恢复。现已改用 `1.14.9` 稳定版，并配套最后一个兼容 1.14 TUN 栈的 `luci-app-homeproxy 20260914-r1`（VIKINGYFY/packages 提交 `1acb468`）。如果停用后仍怀疑有规则残留，可执行 `/etc/init.d/homeproxy stop; fw4 reload; /etc/init.d/dnsmasq restart`。
 - **ZeroTier 显示运行但外面访问不到？** 2026-12-24 之前的构建缺少 ImmortalWrt 的 `zerotier-fw4` 联动脚本，LuCI 开关无效且 `zt*` 不在任何防火墙区域，已在本次构建修复：后续构建首次启动会自动把 `zt*` 加入 `lan` 区域，并启用 LuCI 的防火墙选项。旧固件可手动执行 `uci add_list firewall.@zone[0].device='zt*'; uci commit firewall; /etc/init.d/firewall restart` 临时放行。
 - **打开 HomeProxy 报 `RPC call to luci.homeproxy/domainlist_read failed ... Object not found`？** FanchmWrt 25.12.6 自带的 ucode（2026-01-16）不支持 `export function` 写法，rpcd 加载 `luci.homeproxy` 脚本失败，整个 `luci.homeproxy` ubus 对象不存在。工程已把 `package/utils/ucode` 换成 FanchmWrt 25.12.7 的 2026-07-09 版本（含该语法支持与配套补丁），刷 2026-12-24 之后构建的固件即可。
 - **想改配置**：改 `configs/zn-m2-fanchmwrt.config`，或者直接在 Actions 运行后看 `openwrt/.config` 工件。改源码固定提交请改 `build.yml` 顶部 `env`。

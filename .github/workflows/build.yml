@@ -19,7 +19,9 @@ env:
   SOURCE_REPO: https://github.com/fanchmwrt/fanchmwrt.git
   SOURCE_BRANCH: fanchmwrt-25.12.6
   SOURCE_COMMIT: 2f5442c8e75b0d372716d77d68433190ab5b5943
-  VIKING_PACKAGES_COMMIT: 110b0ecfedf70dcc4100aef18fdc7417de7a89e2
+  # 最后一个仍兼容 sing-box 1.14（TUN stack）的 HomeProxy 版本（20260914-r1）；
+  # 之后的提交切到 sing-box 1.15 的 TUN 栈，无法搭配 1.14 稳定版。
+  VIKING_PACKAGES_COMMIT: 1acb46841a34fc34d9376339c7787b3fbc583a28
   LUCKY_COMMIT: 6a45642e369c70d8eb4ecb7aba092e2787d42dfb
   IMML_LUCI_COMMIT: 3724a7e1ad117328c10d40fc395a2424a5d1dabe
   IMML_PACKAGES_COMMIT: d9d90fbce5d96da98e82d631cdc9601fca70882b
