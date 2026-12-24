@@ -88,7 +88,7 @@ CONFIG_PACKAGE_luci-app-zerotier=y
 - **为什么不用上游 FanchmWrt 的官方固件？** FanchmWrt 官方 25.12 尚未包含 zn_m2，本工程把 zn_m2 移植进去了；官方固件也不含 HomeProxy / Lucky。
 - **编译失败先看哪里？** 看 Actions 日志里 `Configure` 一步的 `check-config.sh` 输出；`make defconfig` 后如果某包名未被选中，说明依赖未满足或被重名覆盖。
 - **sing-box 为什么用 golang1.27？** sing-box 1.14.9 的 `go.mod` 要求 `go >= 1.26`，而 FanchmWrt 25.12.6 锁定的 packages feed 默认 golang 是 1.26.9，因此把 sing-box 的构建依赖改为 feed 同版本里的 `golang1.27`（1.27.1）。
-- **为什么把 sing-box 从 1.15 beta 换成 1.14.9？** 之前使用的 `1.15.0-beta.4` 属于开发测试分支，其 TUN `auto_redirect` 在停用/异常退出时可能残留 nftables / ip rule 规则，表现为禁用 HomeProxy 后偶发断网、重启才恢复。现已改用 `1.14.9` 稳定版，并配套最后一个兼容 1.14 TUN 栈的 `luci-app-homeproxy 20260914-r1`（VIKINGYFY/packages 提交 `1acb468`）。如果停用后仍怀疑有规则残留，可执行 `/etc/init.d/homeproxy stop; fw4 reload; /etc/init.d/dnsmasq restart`。
+- **为什么把 sing-box 从 1.15 beta 换成 1.14.9？** 之前使用的 `1.15.0-beta.4` 属于开发测试分支，停用 HomeProxy 时出现过 sing-box 被强制结束、TUN `auto_redirect` 的 `inet sing-box` nft 表和 `ip rule` 残留的问题：流量继续被重定向到已不存在的代理端口，表现为必须重新启用 HomeProxy 或重启路由器才能联网。现在改用 `1.14.9` 稳定版，并配套最后一个兼容 1.14 TUN 栈的 `luci-app-homeproxy 20260914-r1`（VIKINGYFY/packages 提交 `1acb468`）；同时在 HomeProxy 的 `service_stopped`（procd 真正停止 sing-box 之后）加入 `/usr/libexec/homeproxy-cleanup`，即使 sing-box 异常退出也会清掉残留的 nft 表、fw4 include 和 priority 1 规则。
 - **ZeroTier 显示运行但外面访问不到？** 2026-12-24 之前的构建缺少 ImmortalWrt 的 `zerotier-fw4` 联动脚本，LuCI 开关无效且 `zt*` 不在任何防火墙区域，已在本次构建修复：后续构建首次启动会自动把 `zt*` 加入 `lan` 区域，并启用 LuCI 的防火墙选项。旧固件可手动执行 `uci add_list firewall.@zone[0].device='zt*'; uci commit firewall; /etc/init.d/firewall restart` 临时放行。
 - **打开 HomeProxy 报 `RPC call to luci.homeproxy/domainlist_read failed ... Object not found`？** FanchmWrt 25.12.6 自带的 ucode（2026-01-16）不支持 `export function` 写法，rpcd 加载 `luci.homeproxy` 脚本失败，整个 `luci.homeproxy` ubus 对象不存在。工程已把 `package/utils/ucode` 换成 FanchmWrt 25.12.7 的 2026-07-09 版本（含该语法支持与配套补丁），刷 2026-12-24 之后构建的固件即可。
 - **想改配置**：改 `configs/zn-m2-fanchmwrt.config`，或者直接在 Actions 运行后看 `openwrt/.config` 工件。改源码固定提交请改 `build.yml` 顶部 `env`。
@@ -100,6 +100,7 @@ CONFIG_PACKAGE_luci-app-zerotier=y
 configs/zn-m2-fanchmwrt.config   .config（设备、无 WiFi/无 USB、插件）
 files/zn-m2/                     板级移植：DTS、ipq60xx.mk、base-files（LED/网络/升级）
 files/ucode/                     ucode 包（2026-07-09，来自 FanchmWrt 25.12.7，替换 25.12.6 的旧版）
+files/homeproxy/                 HomeProxy 停止后的残留规则清理脚本（装到 /usr/libexec/homeproxy-cleanup）
 scripts/prepare.sh               把板级文件拷入源码树
 scripts/add-packages.sh          拉取并放置 HomeProxy/sing-box、Lucky、luci-app-zerotier
 scripts/check-config.sh          校验 defconfig 结果

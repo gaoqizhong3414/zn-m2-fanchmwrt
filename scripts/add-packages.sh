@@ -7,6 +7,7 @@
 set -euo pipefail
 
 TREE="${1:?usage: add-packages.sh OPENWRT_TREE}"
+REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$TREE"
 
 # 固定到最后一个兼容 sing-box 1.14 的 HomeProxy 提交（20260914-r1）；
@@ -42,6 +43,21 @@ rm -rf package/sing-box package/sing-box-tiny package/luci-app-homeproxy \
 	package/feeds/luci/luci-app-homeproxy
 cp -a "$WORK/viking-packages/sing-box" package/sing-box
 cp -a "$WORK/viking-packages/luci-app-homeproxy" package/luci-app-homeproxy
+# 兜底清理：sing-box 若被 SIGKILL/崩溃，TUN auto_redirect 的 nft 表和 ip rule
+# 会残留，停用 HomeProxy 后表现为断网。rc.common 的 stop() 会先执行
+# stop_service() 再 procd_kill，因此清理必须挂到 service_stopped()（procd 杀死
+# 进程之后调用），不能在 stop_service() 里做。
+install -D -m 755 "$REPO_DIR/files/homeproxy/homeproxy-cleanup.sh" \
+	package/luci-app-homeproxy/root/usr/libexec/homeproxy-cleanup
+cat >> package/luci-app-homeproxy/root/etc/init.d/homeproxy <<'EOF'
+
+service_stopped() {
+	/usr/libexec/homeproxy-cleanup
+}
+EOF
+grep -q '^service_stopped()' package/luci-app-homeproxy/root/etc/init.d/homeproxy
+sh -n package/luci-app-homeproxy/root/etc/init.d/homeproxy
+sh -n package/luci-app-homeproxy/root/usr/libexec/homeproxy-cleanup
 # 该提交自带的 sing-box 是 1.15.0-alpha.3；覆盖为 1.14 稳定分支最后一版 1.14.9。
 # HomeProxy 20260914-r1 的 LUCI_EXTRA_DEPENDS 仍是 >=1.14.0，且生成的 TUN 配置使用
 # stack（1.14 语法），与 1.14.9 配套；不再依赖 1.15 beta 的 TUN/auto_redirect 改动。
