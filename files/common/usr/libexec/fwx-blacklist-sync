@@ -1,0 +1,60 @@
+#!/bin/sh
+# Enforce the FanchmWrt internet blacklist (mac_blacklist.base.mac_list)
+# at the nftables layer.
+#
+# The stock implementation only writes UCI and relies on rule_manager to
+# push the MAC list into the fwx kernel module asynchronously (10s poll).
+# Until that happens - or if the fwx MAC-filter path is unavailable - the
+# device keeps full internet access even though the UI already reports
+# "未联网". This script keeps a small standalone nftables table in sync so
+# blocking/unblocking takes effect immediately and independently of fwx.
+
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+NFT=/usr/sbin/nft
+UCI=/sbin/uci
+FLOCK=/usr/bin/flock
+TABLE_NAME=fwx_blacklist
+LOCK=/tmp/fwx_blacklist.lock
+
+[ -x "$NFT" ] || exit 0
+[ -x "$UCI" ] || exit 0
+
+exec 9>"$LOCK"
+[ -x "$FLOCK" ] && { "$FLOCK" -x 9 2>/dev/null || true; }
+
+macs="$($UCI -q get mac_blacklist.base.mac_list 2>/dev/null)"
+elements=""
+for mac in $macs; do
+	case "$mac" in
+	[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f])
+		elements="${elements}${mac},"
+		;;
+	esac
+done
+
+# Rebuild the table from scratch so removals are always reflected.
+$NFT delete table inet "$TABLE_NAME" >/dev/null 2>&1
+
+[ -n "$elements" ] || exit 0
+elements="${elements%,}"
+
+tmp="/tmp/fwx_blacklist.$$.nft"
+cat >"$tmp" <<EOF
+table inet $TABLE_NAME {
+	set mac_list {
+		type ether_addr
+		elements = { $elements }
+	}
+	chain forward {
+		type filter hook forward priority -5; policy accept;
+		ether saddr @mac_list drop
+	}
+}
+EOF
+
+if $NFT -f "$tmp"; then
+	rm -f "$tmp"
+	exit 0
+fi
+rm -f "$tmp"
+exit 1

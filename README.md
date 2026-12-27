@@ -91,6 +91,14 @@ CONFIG_PACKAGE_luci-app-zerotier=y
 - **为什么把 sing-box 从 1.15 beta 换成 1.14.9？** 之前使用的 `1.15.0-beta.4` 属于开发测试分支，停用 HomeProxy 时出现过 sing-box 被强制结束、TUN `auto_redirect` 的 `inet sing-box` nft 表和 `ip rule` 残留的问题：流量继续被重定向到已不存在的代理端口，表现为必须重新启用 HomeProxy 或重启路由器才能联网。现在改用 `1.14.9` 稳定版，并配套最后一个兼容 1.14 TUN 栈的 `luci-app-homeproxy 20260914-r1`（VIKINGYFY/packages 提交 `1acb468`）；同时在 HomeProxy 的 `service_stopped`（procd 真正停止 sing-box 之后）加入 `/usr/libexec/homeproxy-cleanup`，即使 sing-box 异常退出也会清掉残留的 nft 表、fw4 include 和 priority 1 规则。
 - **ZeroTier 显示运行但外面访问不到？** 2026-12-24 之前的构建缺少 ImmortalWrt 的 `zerotier-fw4` 联动脚本，LuCI 开关无效且 `zt*` 不在任何防火墙区域，已在本次构建修复：后续构建首次启动会自动把 `zt*` 加入 `lan` 区域，并启用 LuCI 的防火墙选项。旧固件可手动执行 `uci add_list firewall.@zone[0].device='zt*'; uci commit firewall; /etc/init.d/firewall restart` 临时放行。
 - **打开 HomeProxy 报 `RPC call to luci.homeproxy/domainlist_read failed ... Object not found`？** FanchmWrt 25.12.6 自带的 ucode（2026-01-16）不支持 `export function` 写法，rpcd 加载 `luci.homeproxy` 脚本失败，整个 `luci.homeproxy` ubus 对象不存在。工程已把 `package/utils/ucode` 换成 FanchmWrt 25.12.7 的 2026-07-09 版本（含该语法支持与配套补丁），刷 2026-12-24 之后构建的固件即可。
+- **想把设备拉黑，页面显示“未联网”但设备还能上网？** 上游的拉黑逻辑在 `fwxd` 里只把 MAC 写进 UCI `mac_blacklist.base.mac_list`（页面“联网权限”直接读 UCI，所以立刻显示“未联网”），真正的拦截要等 `rule_manager` 每 10 秒轮询后把列表写入 `/dev/fwx`，且依赖 `fwx.macfilter.enable=1`、网关模式和 `fwx` 内核过滤链路正常；任一环节延迟或失效就会出现“页面已拉黑、设备仍能上网”。本工程做了两层加固：`scripts/patch-fwxd.sh` 给 `fwxd` 打补丁，在拉黑/解除拉黑成功后立即执行 `/usr/libexec/fwx-blacklist-sync`；该脚本把 UCI 黑名单同步成独立的 nftables 表 `inet fwx_blacklist`（`ether saddr @mac_list drop`，forward 钩子 priority -5），不依赖 `rule_manager` 与 `fwx` 内核模块，并且每次增删都整表重建，解除拉黑同样立即生效。另由 `/etc/init.d/fwx-blacklist`（`S97`，在 firewall 之后）在开机时自动重建。排查可执行：
+  ```sh
+  uci show mac_blacklist            # 黑名单 MAC 列表
+  nft list table inet fwx_blacklist # 兜底表是否已生成、MAC 是否在集合里
+  cat /proc/sys/fwx/macfilter_enable; uci get fwx.macfilter.enable  # fwx 原生开关
+  cat /tmp/log/rule_manager.log; ps w | grep rule_manager           # rule_manager 是否在跑/报错
+  ```
+  注意：设备若开启了“随机 MAC / 私有 MAC”，每次连接 MAC 都会变，需要按当前终端列表里的 MAC 重新拉黑；若仅 IPv6 流量异常，优先检查 `nft list table inet fwx_blacklist` 中 MAC 是否与设备实际源 MAC 一致。
 - **想改配置**：改 `configs/zn-m2-fanchmwrt.config`，或者直接在 Actions 运行后看 `openwrt/.config` 工件。改源码固定提交请改 `build.yml` 顶部 `env`。
 
 ## 目录结构
@@ -101,6 +109,9 @@ configs/zn-m2-fanchmwrt.config   .config（设备、无 WiFi/无 USB、插件）
 files/zn-m2/                     板级移植：DTS、ipq60xx.mk、base-files（LED/网络/升级）
 files/ucode/                     ucode 包（2026-07-09，来自 FanchmWrt 25.12.7，替换 25.12.6 的旧版）
 files/homeproxy/                 HomeProxy 停止后的残留规则清理脚本（装到 /usr/libexec/homeproxy-cleanup）
+files/common/usr/libexec/fwx-blacklist-sync  把 UCI 黑名单同步为 nftables 表（inet fwx_blacklist）
+files/common/etc/init.d/fwx-blacklist        开机 S97 重建黑名单 nftables 表
+scripts/patch-fwxd.sh            给 fwxd 打补丁：拉黑/解黑后立即调用 fwx-blacklist-sync
 scripts/prepare.sh               把板级文件拷入源码树
 scripts/add-packages.sh          拉取并放置 HomeProxy/sing-box、Lucky、luci-app-zerotier
 scripts/check-config.sh          校验 defconfig 结果

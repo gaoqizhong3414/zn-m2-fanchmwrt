@@ -33,6 +33,13 @@ if [ -d "$SCRIPT_DIR/files/common" ]; then
 	mkdir -p "$TREE/files"
 	cp -a "$SCRIPT_DIR/files/common/." "$TREE/files/"
 	chmod +x "$TREE/files/etc/uci-defaults/"* 2>/dev/null || true
+	test -x "$TREE/files/usr/libexec/fwx-blacklist-sync"
+	test -x "$TREE/files/etc/init.d/fwx-blacklist"
+	test -L "$TREE/files/etc/rc.d/S97fwx-blacklist"
 	grep -q 'zt\*' "$TREE/files/etc/uci-defaults/99-zn-m2-zerotier-zone"
 fi
+
+# fwxd：拉黑/解除拉黑后立即用 nftables 兜底（不依赖 rule_manager 10 秒轮询）
+bash "$SCRIPT_DIR/scripts/patch-fwxd.sh" "$TREE"
+
 echo "zn_m2 board files installed"
