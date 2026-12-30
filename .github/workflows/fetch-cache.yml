@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
 jobs:
   fetch:
-    runs-on: [self-hosted, linux, x64]
+    runs-on: [self-hosted, Linux, X64]
     steps:
       - name: Restore dl cache
         uses: actions/cache/restore@v4
