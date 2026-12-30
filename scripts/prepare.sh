@@ -18,15 +18,13 @@ done
 grep -q 'define Device/zn_m2' "$TREE/target/linux/qualcommax/image/ipq60xx.mk"
 grep -q 'compatible = "zn,m2", "qcom,ipq6018"' "$TREE/target/linux/qualcommax/files/arch/arm64/boot/dts/qcom/ipq6000-zn-m2.dts"
 
-# ucode：25.12.6 自带的 2026-01-16 不支持 export function，
-# 会让 HomeProxy 的 rpcd ucode 插件加载失败（RPC 报 Object not found）。
-# 换成 25.12.7 的 ucode 包（2026-07-09，OpenWrt 25.12 官方版本）。
-if [ -f "$SCRIPT_DIR/files/ucode/Makefile" ]; then
-	rm -rf "$TREE/package/utils/ucode"
-	mkdir -p "$TREE/package/utils"
-	cp -a "$SCRIPT_DIR/files/ucode" "$TREE/package/utils/ucode"
-	grep -q 'b885dd0fe1e974551fb1233ca5f3aa74d80b74d9' "$TREE/package/utils/ucode/Makefile"
-fi
+# 基线校验：必须包含 OpenWrt 25.12.7 的安全修复与 HomeProxy 所需的 ucode。
+grep -q 'PKG_SOURCE_DATE:=2026-11-05' "$TREE/package/network/services/uhttpd/Makefile" || \
+	{ echo "ERROR: uhttpd 不是 2026-11-05 安全修复版（需要 FanchmWrt 25.12.7 基线）"; exit 1; }
+grep -qx 'LINUX_VERSION-6.12 = \.122' "$TREE/target/linux/generic/kernel-6.12" || \
+	{ echo "ERROR: 内核不是 6.12.122（需要 FanchmWrt 25.12.7 基线）"; exit 1; }
+grep -q 'PKG_SOURCE_VERSION:=b885dd0fe1e974551fb1233ca5f3aa74d80b74d9' "$TREE/package/utils/ucode/Makefile" || \
+	{ echo "ERROR: ucode 不是 2026-07-09（HomeProxy 需要 export function 支持）"; exit 1; }
 
 # 板级通用 rootfs 文件（如首次启动 uci-defaults）
 if [ -d "$SCRIPT_DIR/files/common" ]; then
@@ -41,5 +39,12 @@ fi
 
 # fwxd：拉黑/解除拉黑后立即用 nftables 兜底（不依赖 rule_manager 10 秒轮询）
 bash "$SCRIPT_DIR/scripts/patch-fwxd.sh" "$TREE"
+
+# 25.12.7 的 feeds.conf.default 把 fanchmwrt feed 指向 main，未锁定提交；
+# 这里固定到构建时验证过的 fanchmwrt-packages 提交，保证可复现。
+FEED_COMMIT="${FANCHMWRT_PACKAGES_COMMIT:-0b0d9a1df40c8f5df4bcb4a91f3c1048ab773e5d}"
+sed -i "s|^src-git fanchmwrt .*|src-git fanchmwrt https://github.com/fanchmwrt/fanchmwrt-packages.git^${FEED_COMMIT}|" \
+	"$TREE/feeds.conf.default"
+grep -q "fanchmwrt-packages.git^${FEED_COMMIT}" "$TREE/feeds.conf.default"
 
 echo "zn_m2 board files installed"

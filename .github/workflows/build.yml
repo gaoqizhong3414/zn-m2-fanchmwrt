@@ -17,18 +17,20 @@ concurrency:
 
 env:
   SOURCE_REPO: https://github.com/fanchmwrt/fanchmwrt.git
-  SOURCE_BRANCH: fanchmwrt-25.12.6
-  SOURCE_COMMIT: 2f5442c8e75b0d372716d77d68433190ab5b5943
+  SOURCE_BRANCH: fanchmwrt-25.12.7
+  SOURCE_COMMIT: 68ef4f9621ce990502ff82c487c97cfb18fdd239
   # 最后一个仍兼容 sing-box 1.14（TUN stack）的 HomeProxy 版本（20260914-r1）；
   # 之后的提交切到 sing-box 1.15 的 TUN 栈，无法搭配 1.14 稳定版。
   VIKING_PACKAGES_COMMIT: 1acb46841a34fc34d9376339c7787b3fbc583a28
+  # 25.12.7 的 feeds.conf.default 未锁定 fanchmwrt-packages，这里固定到构建时 main
+  FANCHMWRT_PACKAGES_COMMIT: 0b0d9a1df40c8f5df4bcb4a91f3c1048ab773e5d
   LUCKY_COMMIT: 6a45642e369c70d8eb4ecb7aba092e2787d42dfb
   IMML_LUCI_COMMIT: 3724a7e1ad117328c10d40fc395a2424a5d1dabe
   IMML_PACKAGES_COMMIT: d9d90fbce5d96da98e82d631cdc9601fca70882b
 
 jobs:
   build:
-    name: FanchmWrt 25.12.6 / zn_m2 / no-wifi
+    name: FanchmWrt 25.12.7 / zn_m2 / no-wifi
     runs-on: ubuntu-24.04
     timeout-minutes: 350
 
@@ -95,16 +97,16 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: openwrt/dl
-          key: dl-zn-m2-fanchmwrt-${{ hashFiles('configs/zn-m2-fanchmwrt.config') }}-${{ github.run_id }}
-          restore-keys: dl-zn-m2-fanchmwrt-
+          key: dl-zn-m2-fanchmwrt-25.12.7-${{ hashFiles('configs/zn-m2-fanchmwrt.config') }}-${{ github.run_id }}
+          restore-keys: dl-zn-m2-fanchmwrt-25.12.7-
 
       - name: Restore ccache
         if: ${{ !inputs.TEST }}
         uses: actions/cache/restore@v4
         with:
           path: openwrt/.ccache
-          key: ccache-zn-m2-fanchmwrt-${{ hashFiles('configs/zn-m2-fanchmwrt.config', 'scripts/*.sh') }}-${{ github.run_id }}
-          restore-keys: ccache-zn-m2-fanchmwrt-
+          key: ccache-zn-m2-fanchmwrt-25.12.7-${{ hashFiles('configs/zn-m2-fanchmwrt.config', 'scripts/*.sh') }}-${{ github.run_id }}
+          restore-keys: ccache-zn-m2-fanchmwrt-25.12.7-
 
       - name: Download package sources
         if: ${{ !inputs.TEST }}
@@ -126,7 +128,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: openwrt/.ccache
-          key: ccache-zn-m2-fanchmwrt-${{ hashFiles('configs/zn-m2-fanchmwrt.config', 'scripts/*.sh') }}-${{ github.run_id }}
+          key: ccache-zn-m2-fanchmwrt-25.12.7-${{ hashFiles('configs/zn-m2-fanchmwrt.config', 'scripts/*.sh') }}-${{ github.run_id }}
 
       - name: Save download cache
         if: ${{ !inputs.TEST && always() }}
@@ -134,7 +136,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: openwrt/dl
-          key: dl-zn-m2-fanchmwrt-${{ hashFiles('configs/zn-m2-fanchmwrt.config') }}-${{ github.run_id }}
+          key: dl-zn-m2-fanchmwrt-25.12.7-${{ hashFiles('configs/zn-m2-fanchmwrt.config') }}-${{ github.run_id }}
 
       - name: Collect firmware
         if: ${{ !inputs.TEST }}
@@ -153,7 +155,7 @@ jobs:
         if: ${{ !inputs.TEST }}
         uses: actions/upload-artifact@v4
         with:
-          name: zn-m2-fanchmwrt-25.12.6-${{ github.run_number }}
+          name: zn-m2-fanchmwrt-25.12.7-${{ github.run_number }}
           path: output/*
           retention-days: 30
 
@@ -161,13 +163,13 @@ jobs:
         if: ${{ !inputs.TEST }}
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: zn-m2-fanchmwrt-25.12.6-${{ github.run_number }}
-          name: ZN-M2 FanchmWrt 25.12.6 (build ${{ github.run_number }})
+          tag_name: zn-m2-fanchmwrt-25.12.7-${{ github.run_number }}
+          name: ZN-M2 FanchmWrt 25.12.7 (build ${{ github.run_number }})
           files: output/*
           body: |
-            兆能 ZN-M2（512MB / 无 WiFi / 无 USB）定制 FanchmWrt 25.12.6 固件
+            兆能 ZN-M2（512MB / 无 WiFi / 无 USB）定制 FanchmWrt 25.12.7 固件
 
-            源码：https://github.com/fanchmwrt/fanchmwrt（分支 fanchmwrt-25.12.6，固定提交 ${{ env.SOURCE_COMMIT }}）
+            源码：https://github.com/fanchmwrt/fanchmwrt（分支 fanchmwrt-25.12.7，固定提交 ${{ env.SOURCE_COMMIT }}）
             设备：qualcommax / ipq60xx / zn_m2，无 WiFi 驱动与固件
             插件：HomeProxy + sing-box、Lucky、ZeroTier（FanchmWrt FWX / 应用过滤等原生功能保留）
             默认管理地址：http://192.168.1.1（默认账号 root / 默认密码 password，首次登录后请立即修改）

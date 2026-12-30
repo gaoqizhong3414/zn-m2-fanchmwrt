@@ -244,9 +244,13 @@ define Device/zn_m2
 	# nowifi: 不启用无线，也不需要 ath11k 驱动/board file
 	DEVICE_PACKAGES := -kmod-usb3 -kmod-usb-dwc3 -kmod-usb-dwc3-qcom -ath11k-firmware-ipq6018 -kmod-ath11k-ahb -wpad-basic-mbedtls \
 		fwxd kmod-fwx libfwx_common luci luci-theme-fanchmwrt \
-		luci-app-fwx-appfilter luci-app-fwx-dashboard luci-app-fwx-feature \
+		luci-app-fwx-appfilter luci-app-fwx-qos luci-app-fwx-topology \
+		luci-app-fwx-urlfilter luci-app-fwx-dashboard luci-app-fwx-feature \
 		luci-app-fwx-macfilter luci-app-fwx-network luci-app-fwx-record \
 		luci-app-fwx-resources luci-app-fwx-user luci-app-fwx-dashboard-setting \
-		luci-app-fwx-session-stat luci-app-fwx-user-record luci-app-fwx-system
+		luci-app-fwx-session-stat luci-app-fwx-user-record luci-app-fwx-system \
+		luci-app-fwx-mac-blacklist luci-app-fwx-record-whitelist \
+		luci-app-fwx-firewall luci-app-fwx-wireless luci-app-fwx-traffic-stat \
+		luci-app-fwx-fastnat
 endef
 TARGET_DEVICES += zn_m2
