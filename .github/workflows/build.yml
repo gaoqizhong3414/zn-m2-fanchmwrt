@@ -31,7 +31,7 @@ env:
 jobs:
   build:
     name: FanchmWrt 25.12.7 / zn_m2 / no-wifi
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-22.04
     timeout-minutes: 350
 
     steps:
